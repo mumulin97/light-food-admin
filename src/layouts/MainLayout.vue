@@ -100,10 +100,24 @@ const topSearchPlaceholder = computed(() => {
 const isDashboard = computed(() => route.name === 'dashboard')
 
 const consoleOrders = computed(() => (useBackend ? dashboard.dayOrders.value : orderStore.orders))
+
+// 今日全部订单弹窗演示数据（仅本弹窗使用，不影响其他模块）
+const drawerMockOrders = [
+  { id: '#QS-4417', customer: '林晓雯', status: '制作中', amount: 68.50, items: [['抹茶能量碗', 1], ['冷萃燕麦杯', 1]] },
+  { id: '#QS-4416', customer: '陈子墨', status: '待取餐', amount: 124.00, items: [['轻盈双人套餐', 1], ['浆果排毒思慕雪', 2]] },
+  { id: '#QS-4415', customer: '王雪', status: '已完成', amount: 42.50, items: [['牛油果高纤卷', 1]] },
+  { id: '#QS-4414', customer: '赵一鸣', status: '待处理', amount: 36.00, items: [['藜麦田园沙拉', 1]] },
+  { id: '#QS-4413', customer: '刘思远', status: '已完成', amount: 90.50, items: [['抹茶能量碗', 1], ['牛油果高纤卷', 1]] },
+  { id: '#QS-4412', customer: '孙晓萌', status: '制作中', amount: 56.75, items: [['牛油果高纤卷', 1], ['冷萃燕麦杯', 1]] },
+  { id: '#QS-4411', customer: '周子航', status: '待取餐', amount: 78.20, items: [['藜麦田园沙拉', 2]] },
+  { id: '#QS-4410', customer: '吴静怡', status: '待处理', amount: 28.00, items: [['冷萃燕麦杯', 1]] },
+  { id: '#QS-4409', customer: '郑凯文', status: '已完成', amount: 112.00, items: [['轻盈双人套餐', 1], ['抹茶能量碗', 1]] },
+]
+
 const filteredDrawerOrders = computed(() =>
   orderFilter.value === '全部'
-    ? consoleOrders.value
-    : consoleOrders.value.filter(order => order.status === orderFilter.value),
+    ? drawerMockOrders
+    : drawerMockOrders.filter(order => order.status === orderFilter.value),
 )
 
 const aiBusinessContext = computed(() => ({
@@ -404,10 +418,7 @@ onBeforeUnmount(() => {
     <aside id="sidebar" class="sidebar" :class="{ open: sidebarOpen, collapsed: sidebarCollapsed }" aria-label="主要导航">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <img class="project-brand-logo" src="/brand-assets/monkey-kitchen-logo-v2.png" alt="" />
-        </div>
-        <div class="brand-text">
-          <img class="project-brand-wordmark" src="/brand-assets/monkey-kitchen-wordmark-v5.png" alt="Monkey Kitchen" />
+          <img class="project-brand-logo" src="/brand-assets/logo-green.png" alt="" />
         </div>
       </div>
       <button class="sidebar-toggle" aria-label="切换侧边栏" @click="sidebarCollapsed = !sidebarCollapsed"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>

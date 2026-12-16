@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import AppIcon from './AppIcon.vue'
 import { useOrders } from '../composables/useOrders'
@@ -16,7 +16,7 @@ const props = defineProps({
 })
 
 const TOTAL_ORDERS = 248
-const pageSize = 6
+const pageSize = 5
 const FILTER_STATUSES = ['全部', ...ALL_STATUSES]
 
 const { enabled: useBackend, orders, loading, error: ordersLoadError, loadOrders, saveOrderState, listRange, setListRange } = useOrders()
@@ -56,7 +56,18 @@ const appliedStatus = ref('全部')
 const detailVisible = ref(false)
 const detailOrder = ref(null)
 
-const allOrders = computed(() => (useBackend ? orders.value : orderStore.orders))
+// 订单列表演示数据：仅前端展示与本地状态流转，不写入 Supabase
+const demoOrders = reactive([
+  { id: '#QS-8806', customer: '沈亦舟', amount: 112.00, status: '待处理', time: '2026-12-16 12:38', method: '堂食', note: '不要洋葱', items: [['轻盈双人套餐', 1], ['浆果排毒思慕雪', 2]], avatarColor: '#dcefe5', memberId: null, ingredientsDeducted: false, pointsAccrued: false },
+  { id: '#QS-8805', customer: '许薇', amount: 73.00, status: '制作中', time: '2026-12-16 12:26', method: '外卖', note: '', items: [['抹茶能量碗', 1], ['冷萃燕麦杯', 1]], avatarColor: '#e2edf8', memberId: null, ingredientsDeducted: true, pointsAccrued: false },
+  { id: '#QS-8804', customer: '高子涵', amount: 72.00, status: '待取餐', time: '2026-12-16 12:12', method: '外带', note: '酱料分装', items: [['牛油果高纤卷', 2]], avatarColor: '#f4e6d5', memberId: null, ingredientsDeducted: true, pointsAccrued: false },
+  { id: '#QS-8803', customer: '罗嘉', amount: 46.00, status: '已完成', time: '2026-12-16 11:58', method: '堂食', note: '', items: [['藜麦田园沙拉', 1], ['蔬菜沙拉', 1]], avatarColor: '#efe1f4', memberId: null, ingredientsDeducted: true, pointsAccrued: true },
+  { id: '#QS-8802', customer: '唐芷晴', amount: 90.00, status: '待处理', time: '2026-12-16 11:44', method: '外卖', note: '少冰', items: [['抹茶能量碗', 2]], avatarColor: '#d9eeee', memberId: null, ingredientsDeducted: false, pointsAccrued: false },
+  { id: '#QS-8801', customer: '施远', amount: 68.00, status: '已取消', time: '2026-12-16 11:30', method: '外带', note: '客户取消', items: [['轻盈双人套餐', 1]], avatarColor: '#f7e4df', memberId: null, ingredientsDeducted: false, pointsAccrued: false },
+])
+const isDemoOrder = order => demoOrders.includes(order)
+
+const allOrders = computed(() => [...(useBackend ? orders.value : orderStore.orders), ...demoOrders])
 const pendingOrderCount = computed(() => allOrders.value.filter(order => order.status === '待处理').length)
 const orderTotalAmount = computed(() => allOrders.value.reduce((sum, order) => sum + Number(order.amount || 0), 0))
 const inventoryWarningCount = computed(() => inventoryStore.ingredients.filter(item => Number(item.stock) <= Number(item.threshold)).length)
@@ -146,7 +157,7 @@ async function applyFilters() {
 async function changeStatus(order, status) {
   try {
     const { consumed, accrued } = setOrderStatus(order, status)
-    if (useBackend && supabase) {
+    if (useBackend && supabase && !isDemoOrder(order)) {
       await saveOrderState(order)
       for (const item of consumed) {
         const ing = inventoryStore.ingredients.find(row => row.name === item.name)

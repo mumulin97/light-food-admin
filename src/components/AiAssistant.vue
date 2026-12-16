@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps({
@@ -25,6 +25,65 @@ const suggestions = [
   '哪些菜品需要重点关注？',
   '给我一份门店行动建议',
 ]
+
+// 悬浮按钮拖动定位
+const fabRef = ref(null)
+const fabPos = reactive({ x: 0, y: 0, ready: false })
+const dragging = ref(false)
+let dragState = null
+let suppressClick = false
+
+const fabStyle = computed(() => (
+  fabPos.ready
+    ? { left: `${fabPos.x}px`, top: `${fabPos.y}px`, right: 'auto', bottom: 'auto' }
+    : {}
+))
+
+function onFabPointerDown(event) {
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  const el = fabRef.value
+  if (!el) return
+  event.preventDefault()
+  const rect = el.getBoundingClientRect()
+  dragState = { startX: event.clientX, startY: event.clientY, originX: rect.left, originY: rect.top, moved: false }
+  fabPos.x = rect.left
+  fabPos.y = rect.top
+  fabPos.ready = true
+  dragging.value = false
+  window.addEventListener('pointermove', onFabPointerMove)
+  window.addEventListener('pointerup', onFabPointerUp)
+  window.addEventListener('pointercancel', onFabPointerUp)
+}
+
+function onFabPointerMove(event) {
+  if (!dragState || !fabRef.value) return
+  const dx = event.clientX - dragState.startX
+  const dy = event.clientY - dragState.startY
+  if (!dragState.moved && Math.hypot(dx, dy) < 4) return
+  dragState.moved = true
+  dragging.value = true
+  const width = fabRef.value.offsetWidth
+  const height = fabRef.value.offsetHeight
+  fabPos.x = Math.min(Math.max(8, dragState.originX + dx), window.innerWidth - width - 8)
+  fabPos.y = Math.min(Math.max(8, dragState.originY + dy), window.innerHeight - height - 8)
+}
+
+function onFabPointerUp() {
+  window.removeEventListener('pointermove', onFabPointerMove)
+  window.removeEventListener('pointerup', onFabPointerUp)
+  window.removeEventListener('pointercancel', onFabPointerUp)
+  if (dragState?.moved) {
+    suppressClick = true
+    setTimeout(() => { suppressClick = false }, 220)
+  }
+  dragState = null
+  dragging.value = false
+}
+
+function onFabClick() {
+  if (suppressClick) return
+  visible.value = true
+}
 
 function stableUserId() {
   const key = 'houhou-ai-session'
@@ -157,7 +216,16 @@ function resetConversation() {
 </script>
 
 <template>
-  <button class="ai-fab" type="button" aria-label="打开 AI 经营助手" @click="visible = true">
+  <button
+    ref="fabRef"
+    class="ai-fab"
+    :class="{ 'ai-fab--dragging': dragging }"
+    :style="fabStyle"
+    type="button"
+    aria-label="打开 AI 经营助手"
+    @pointerdown="onFabPointerDown"
+    @click="onFabClick"
+  >
     <span class="ai-fab-mark" aria-hidden="true">
       <svg class="ai-glyph" viewBox="0 0 32 32">
         <path class="ai-glyph-orbit" d="M5.4 17.2c.8-6.3 6.6-11.1 12.8-10.5 5.1.5 8.8 4.1 9.3 8.8"/>

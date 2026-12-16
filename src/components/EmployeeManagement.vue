@@ -69,13 +69,33 @@ const seedLogs = [
   }
 })
 
+function logTimeLabel(date) {
+  const pad = value => String(value).padStart(2, '0')
+  return `${date.getFullYear()}年${pad(date.getMonth() + 1)}月${pad(date.getDate())}日 - ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
+// 审计记录演示数据（仅前端展示，不写入后端）
+const demoLogs = [
+  ['WQ', '王茜', '订单', '更新', '订单号 #8846 状态改为已完成', '192.168.1.58', '成功'],
+  ['ZQ', '赵启明', '库存', '入库', '藜麦 +80 份', '192.168.1.33', '成功'],
+  ['LM', '李明轩', '营销', '启用', '周末会员满减', '192.168.1.71', '成功'],
+  ['SYS', '系统 内核', '安全', '登录', '管理员账号异地登录', '203.0.113.24', '失败'],
+  ['HY', '何雨欣', '产品', '下架', '浆果排毒思慕雪', '192.168.1.64', '成功'],
+  ['TK', '唐可心', '会员', '编辑', '会员: 郑舒涵 等级调整', '192.168.1.29', '失败'],
+].map(([initials, user, module, action, target, ip, status], index) => {
+  const occurredAt = new Date(Date.now() - [0.6, 2, 5, 11, 27, 46][index] * 60 * 60 * 1000)
+  return { id: `demo-log-${index + 1}`, initials, user, module, action, target, ip, status, createdAt: occurredAt.toISOString(), time: logTimeLabel(occurredAt) }
+})
+
 const logs = ref(useBackend ? [] : seedLogs)
+// 后端日志与演示日志合并展示，演示数据不落库
+const displayLogs = computed(() => [...demoLogs, ...logs.value])
 
 const employees = ref(useBackend ? [] : seedEmployees)
 const activeTab = ref(props.initialTab)
 const employeePage = ref(1)
 const logPage = ref(1)
-const pageSize = 4
+const pageSize = 6
 const filtersVisible = ref(false)
 const refreshing = ref(false)
 const dialogVisible = ref(false)
@@ -88,7 +108,6 @@ const draftRoleFilter = ref('全部职位')
 const draftStatusFilter = ref('全部状态')
 const draftStoreFilter = ref('全部门店')
 const timeRange = ref('最近 30 天')
-const logModuleFilter = ref('全部模块')
 const logStatusView = ref('全部')
 const form = reactive({ name: '', email: '', role: '员工', store: '中心旗舰店', status: '在线', employmentStatus: '在职' })
 
@@ -103,22 +122,20 @@ const filteredEmployees = computed(() => {
 
 const filteredLogs = computed(() => {
   const keyword = props.query.trim().toLowerCase()
-  return logs.value.filter(item => {
+  return displayLogs.value.filter(item => {
     const queryMatched = !keyword || [item.user, item.module, item.action, item.target, item.ip, item.status].some(value => value.toLowerCase().includes(keyword))
-    const moduleMatched = logModuleFilter.value === '全部模块' || item.module === logModuleFilter.value
     const statusMatched = logStatusView.value === '全部' || item.status === logStatusView.value
     const rangeHours = timeRange.value === '最近 24 小时' ? 24 : timeRange.value === '最近 7 天' ? 24 * 7 : 24 * 30
     const occurredAt = item.createdAt ? new Date(item.createdAt).getTime() : NaN
     const timeMatched = !Number.isFinite(occurredAt) || Date.now() - occurredAt <= rangeHours * 60 * 60 * 1000
-    return queryMatched && moduleMatched && statusMatched && timeMatched
+    return queryMatched && statusMatched && timeMatched
   })
 })
 
-const logModules = computed(() => ['全部模块', ...new Set(logs.value.map(item => item.module))])
-const failedLogCount = computed(() => logs.value.filter(item => item.status === '失败').length)
-const successfulLogCount = computed(() => logs.value.filter(item => item.status === '成功').length)
-const logSuccessRate = computed(() => logs.value.length ? Math.round(successfulLogCount.value / logs.value.length * 100) : 100)
-const logOperatorCount = computed(() => new Set(logs.value.map(item => item.user)).size)
+const failedLogCount = computed(() => displayLogs.value.filter(item => item.status === '失败').length)
+const successfulLogCount = computed(() => displayLogs.value.filter(item => item.status === '成功').length)
+const logSuccessRate = computed(() => displayLogs.value.length ? Math.round(successfulLogCount.value / displayLogs.value.length * 100) : 100)
+const logOperatorCount = computed(() => new Set(displayLogs.value.map(item => item.user)).size)
 const leaveEmployeeCount = computed(() => employees.value.filter(item => item.status === '请假').length)
 const activeEmployeeCount = computed(() => employees.value.filter(item => (item.employmentStatus || '在职') === '在职').length)
 
@@ -129,7 +146,7 @@ const logRange = computed(() => filteredLogs.value.length ? `显示 ${Math.min((
 const filterCount = computed(() => [roleFilter.value !== '全部职位', statusFilter.value !== '全部状态', storeFilter.value !== '全部门店'].filter(Boolean).length)
 
 watch(() => props.initialTab, value => { activeTab.value = value })
-watch([rosterView, roleFilter, statusFilter, storeFilter, logModuleFilter, logStatusView, timeRange, () => props.query], () => { employeePage.value = 1; logPage.value = 1 })
+watch([rosterView, roleFilter, statusFilter, storeFilter, logStatusView, timeRange, () => props.query], () => { employeePage.value = 1; logPage.value = 1 })
 watch(filtersVisible, value => {
   if (!value) return
   draftRoleFilter.value = roleFilter.value
@@ -353,7 +370,7 @@ function traceLogSource(log) {
     </section>
 
     <section v-else class="system-metrics-grid log-metrics-grid" aria-label="日志运行概况">
-      <article><span class="system-metric-icon amber"><AppIcon name="history"/></span><div><small>日志总量</small><strong>{{ logs.length }}</strong></div><img class="employee-metric-art logs" src="/dashboard-assets/employee-logs.png" alt="" /></article>
+      <article><span class="system-metric-icon amber"><AppIcon name="history"/></span><div><small>日志总量</small><strong>{{ displayLogs.length }}</strong></div><img class="employee-metric-art logs" src="/dashboard-assets/employee-logs.png" alt="" /></article>
       <article><span class="system-metric-icon mint"><AppIcon name="check"/></span><div><small>操作成功率</small><strong>{{ logSuccessRate }}%</strong></div><img class="employee-metric-art health" src="/dashboard-assets/employee-health.png" alt="" /></article>
       <article class="log-alert-metric"><span class="system-metric-icon alert"><AppIcon name="warning"/></span><div><small>异常待处理</small><strong>{{ failedLogCount }}</strong></div><img class="employee-metric-art alert" src="/dashboard-assets/inventory-alert-siren.png" alt="" /></article>
       <article><span class="system-metric-icon blue"><AppIcon name="users"/></span><div><small>操作人员</small><strong>{{ logOperatorCount }}</strong></div><img class="employee-metric-art people" src="/dashboard-assets/member-network.png" alt="" /></article>
@@ -369,6 +386,7 @@ function traceLogSource(log) {
             <div class="employee-filter-content"><div><strong>筛选员工</strong><button @click="resetFilters">重置</button></div><fieldset class="employee-filter-options employee-role-filter"><legend>职位</legend><button v-for="item in ['全部职位','经理','厨师长','厨师','营养师','员工','配送员','采购员']" :key="item" type="button" :class="{ active: draftRoleFilter === item }" @click="draftRoleFilter = item"><AppIcon v-if="draftRoleFilter === item" name="check"/>{{ item }}</button></fieldset><fieldset class="employee-filter-options employee-status-filter"><legend>状态</legend><button v-for="item in ['全部状态','在线','值班中','离线','请假']" :key="item" type="button" :class="{ active: draftStatusFilter === item }" @click="draftStatusFilter = item"><AppIcon v-if="draftStatusFilter === item" name="check"/>{{ item }}</button></fieldset><fieldset class="employee-filter-options employee-store-filter"><legend>门店</legend><button v-for="item in ['全部门店','中心旗舰店','总店厨房 HQ','西区熟食店','东区咖啡馆']" :key="item" type="button" :class="{ active: draftStoreFilter === item }" @click="draftStoreFilter = item"><AppIcon v-if="draftStoreFilter === item" name="check"/>{{ item }}</button></fieldset><el-button class="apply-employee-filter" @click="applyFilters">应用筛选</el-button></div>
           </el-popover>
           <el-button class="system-square-button" aria-label="导出员工名录" @click="exportEmployees"><AppIcon name="download"/></el-button>
+          <el-button class="add-employee-button employee-add-inline" @click="openAdd"><AppIcon name="plus"/>添加新员工</el-button>
         </div>
       </header>
 
@@ -380,13 +398,13 @@ function traceLogSource(log) {
         <el-table-column label="状态" min-width="100"><template #default="{ row }"><span class="employee-status" :class="row.status === '在线' || row.status === '值班中' ? 'active' : row.status === '请假' ? 'leave' : 'offline'"><i/>{{ row.status }}</span></template></el-table-column>
         <el-table-column label="操作" width="72" align="left" class-name="table-op-column" label-class-name="table-op-column"><template #default="{ row }"><el-dropdown class="table-op-dropdown" trigger="click" popper-class="table-action-menu" @command="handleEmployeeAction($event,row)"><el-button class="table-more-button" circle aria-label="员工操作"><AppIcon name="more"/></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="edit">编辑资料</el-dropdown-item><el-dropdown-item command="schedule" :disabled="row.employmentStatus === '离职'">查看排班</el-dropdown-item><el-dropdown-item command="status" :disabled="row.employmentStatus === '离职'">切换在线状态</el-dropdown-item><el-dropdown-item command="employment" divided :class="{ 'danger-text': (row.employmentStatus || '在职') === '在职' }">{{ (row.employmentStatus || '在职') === '在职' ? '办理离职' : '恢复在职' }}</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
       </el-table>
-      <footer class="system-table-footer"><span>{{ employeeRange }}</span><div><el-pagination v-model:current-page="employeePage" background layout="prev, next" :page-size="pageSize" :total="filteredEmployees.length"/><el-button class="add-employee-button" @click="openAdd"><AppIcon name="plus"/>添加新员工</el-button></div></footer>
+      <footer class="system-table-footer"><span>{{ employeeRange }}</span><div><el-pagination v-model:current-page="employeePage" background layout="prev, next" :page-size="pageSize" :total="filteredEmployees.length"/></div></footer>
     </section>
 
     <section v-else class="system-table-card log-card">
       <header class="system-panel-heading">
         <div class="system-panel-title"><h2>审计记录</h2><span class="log-warning"><AppIcon name="warning"/>{{ failedLogCount }} 条异常待追踪</span></div>
-        <div class="system-panel-actions log-panel-actions"><div class="log-status-tabs" role="tablist" aria-label="日志状态"><button v-for="item in ['全部','成功','失败']" :key="item" type="button" role="tab" :aria-selected="logStatusView === item" :class="{ active: logStatusView === item, failed: item === '失败' }" @click="logStatusView = item">{{ item }}</button></div><el-select v-model="logModuleFilter" class="log-module-select" aria-label="日志来源模块"><el-option v-for="item in logModules" :key="item" :label="item" :value="item"/></el-select><el-select v-model="timeRange" class="log-range-select" aria-label="日志时间范围"><template #prefix><AppIcon name="calendar"/></template><el-option v-for="item in ['最近 24 小时','最近 7 天','最近 30 天']" :key="item" :label="item" :value="item"/></el-select><el-button class="system-square-button" :class="{ refreshing }" aria-label="刷新日志" @click="refreshLogs"><AppIcon name="refresh"/></el-button></div>
+        <div class="system-panel-actions log-panel-actions"><div class="log-status-tabs" role="tablist" aria-label="日志状态"><button v-for="item in ['全部','成功','失败']" :key="item" type="button" role="tab" :aria-selected="logStatusView === item" :class="{ active: logStatusView === item, failed: item === '失败' }" @click="logStatusView = item">{{ item }}</button></div><el-select v-model="timeRange" class="log-range-select" aria-label="日志时间范围"><template #prefix><AppIcon name="calendar"/></template><el-option v-for="item in ['最近 24 小时','最近 7 天','最近 30 天']" :key="item" :label="item" :value="item"/></el-select><el-button class="system-square-button" :class="{ refreshing }" aria-label="刷新日志" @click="refreshLogs"><AppIcon name="refresh"/></el-button></div>
       </header>
       <el-table :data="pageLogs" class="employee-table log-table" table-layout="fixed" empty-text="暂无符合条件的日志">
         <el-table-column label="用户" min-width="165"><template #default="{ row }"><div class="log-user-cell"><span :class="{ system: row.initials === 'SYS' }">{{ row.initials }}</span><strong>{{ row.user }}</strong></div></template></el-table-column>

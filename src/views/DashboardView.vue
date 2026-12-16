@@ -35,20 +35,25 @@ const dateData = {
   '2023年10月21日': { orders: '142', revenue: '¥4,920', products: '44', alerts: '4', chart: [1900, 2270, 2140, 2960, 3190, 3880, 4270] },
 }
 
-const chartState = {
-  14: [1420, 1680, 1760, 1510, 2240, 2460, 2180, 2780, 3040, 2860, 3380, 3650, 3420, 4120],
-  30: [1280, 1490, 1370, 1880, 1720, 2100, 2380, 2260, 2640, 2490, 2840, 3110, 2980, 3270, 3510, 3360, 3720, 3480, 3940, 4210, 4020, 4380, 4260, 4510, 4780, 4620, 4950, 4820, 5160, 5380],
+const revenueMocks = {
+  7: [2860, 3240, 2980, 4120, 3860, 4680, 5240],
+  14: [2420, 2680, 2360, 3120, 2950, 3580, 4120, 3380, 3640, 3220, 4180, 4060, 4860, 5380],
+  30: [
+    2180, 2460, 2320, 2780, 2640, 3120, 3480, 2960, 3240, 3080,
+    3520, 3380, 3760, 3640, 4020, 3860, 4280, 4120, 4460, 4310,
+    4680, 4520, 4890, 4740, 5120, 4960, 5340, 5180, 5520, 5760,
+  ],
 }
 
 const rankingSets = {
   volume: [
-    ['抹茶能量碗', '842 份', 100, '#28b879'], ['牛油果高纤卷', '720 份', 86, '#54a8ff'], ['藜麦田园沙拉', '615 份', 73, '#8b78ef'], ['冷萃燕麦杯', '528 份', 63, '#f3a74b'], ['浆果排毒思慕雪', '412 份', 49, '#45c7bf'],
+    ['抹茶能量碗', '1,286 份', 100, '#28b879'], ['牛油果高纤卷', '1,042 份', 81, '#54a8ff'], ['藜麦田园沙拉', '918 份', 71, '#8b78ef'], ['冷萃燕麦杯', '764 份', 59, '#f3a74b'], ['浆果排毒思慕雪', '623 份', 48, '#45c7bf'],
   ],
   revenue: [
-    ['牛油果高纤卷', '¥21,600', 100, '#28b879'], ['抹茶能量碗', '¥20,208', 94, '#54a8ff'], ['藜麦田园沙拉', '¥17,220', 80, '#8b78ef'], ['浆果排毒思慕雪', '¥12,360', 57, '#f3a74b'], ['冷萃燕麦杯', '¥10,560', 49, '#45c7bf'],
+    ['牛油果高纤卷', '¥38,540', 100, '#28b879'], ['抹茶能量碗', '¥36,008', 93, '#54a8ff'], ['藜麦田园沙拉', '¥29,376', 76, '#8b78ef'], ['浆果排毒思慕雪', '¥24,920', 65, '#f3a74b'], ['冷萃燕麦杯', '¥19,864', 52, '#45c7bf'],
   ],
   growth: [
-    ['浆果排毒思慕雪', '+32.6%', 100, '#28b879'], ['冷萃燕麦杯', '+24.8%', 76, '#54a8ff'], ['抹茶能量碗', '+18.2%', 56, '#8b78ef'], ['藜麦田园沙拉', '+12.5%', 38, '#f3a74b'], ['牛油果高纤卷', '+8.9%', 27, '#45c7bf'],
+    ['浆果排毒思慕雪', '+38.4%', 100, '#28b879'], ['冷萃燕麦杯', '+29.7%', 77, '#54a8ff'], ['抹茶能量碗', '+21.5%', 56, '#8b78ef'], ['藜麦田园沙拉', '+14.2%', 37, '#f3a74b'], ['牛油果高纤卷', '+9.6%', 25, '#45c7bf'],
   ],
 }
 
@@ -153,26 +158,26 @@ const currentMetricTrends = computed(() => {
   }
 })
 
-const chartValues = computed(() => {
-  if (useBackend) return dashboard.chartValues.value
-  const metrics = dateData[selectedDateLocal.value]
-  return currentRangeLocal.value === 7 ? metrics.chart : chartState[currentRangeLocal.value]
-})
+const chartValues = computed(() => revenueMocks[currentRange.value] ?? revenueMocks[7])
 
 const chartLabels = computed(() => {
-  const range = useBackend ? dashboard.currentRange.value : currentRangeLocal.value
-  if (range === 7) return ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+  if (currentRange.value === 7) return ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
   return chartValues.value.map((_, index) => `${index + 1}日`)
 })
 
-const currentRanking = computed(() =>
-  useBackend ? dashboard.ranking.value : rankingSets[rankingModeLocal.value],
-)
+const currentRanking = computed(() => rankingSets[rankingMode.value] ?? rankingSets.volume)
 
 const hasRankingData = computed(() => (currentRanking.value?.length ?? 0) > 0)
 
 const consoleOrders = computed(() => (useBackend ? dashboard.dayOrders.value : orderStore.orders))
-const latestOrders = computed(() => consoleOrders.value.slice(0, 3))
+
+// 控制台演示数据：最新订单日志（仅本模块，不影响订单管理等其他页面）
+const mockOrderLogs = [
+  { id: '#QS-4417', customer: '林晓雯', status: '制作中', amount: 68.50 },
+  { id: '#QS-4416', customer: '陈子墨', status: '待取餐', amount: 124.00 },
+  { id: '#QS-4415', customer: '王雪', status: '已完成', amount: 42.50 },
+]
+const latestOrders = computed(() => mockOrderLogs)
 const pendingOrderCount = computed(() =>
   consoleOrders.value.filter(order => ['待处理', '制作中', '待取餐'].includes(order.status)).length,
 )

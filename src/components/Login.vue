@@ -81,7 +81,7 @@ function forgot() {
         <div class="login-brand">
           <span class="login-brand-line" aria-hidden="true">
             <i />
-            <img src="/brand-assets/monkey-kitchen-logo-v2.png" alt="" />
+            <img src="/brand-assets/logo-green.png" alt="" />
             <i />
           </span>
         </div>

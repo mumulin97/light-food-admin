@@ -24,14 +24,23 @@ const starterStores = [
   id: index + 1, name, address, manager, phone, status, region, isNew,
 }))
 
+// 演示门店：仅参与列表展示与本地编辑，不写入 Supabase
+const demoStores = reactive([
+  { id: 'demo-1', name: '绿意轻食 · 静安寺店', address: '上海市静安区愚园路 118 号 1F', manager: '顾婉宁', phone: '(021) 6258-3390', status: '营业中', region: '中心区', isNew: true },
+  { id: 'demo-2', name: '绿意轻食 · 陆家嘴店', address: '上海市浦东新区世纪大道 88 号 B1-07', manager: '陈嘉禾', phone: '(021) 5888-1276', status: '营业中', region: '港口区', isNew: true },
+  { id: 'demo-3', name: '绿意轻食 · 徐汇滨江店', address: '上海市徐汇区龙腾大道 2555 号 L2', manager: '苏铭', phone: '(021) 6432-8815', status: '营业中', region: '西海岸', isNew: false },
+  { id: 'demo-4', name: '绿意轻食 · 五角场店', address: '上海市杨浦区淞沪路 77 号 3F', manager: '何雨萱', phone: '(021) 5566-9021', status: '已关闭', region: '中心区', isNew: false },
+])
+
 const stores = ref(useBackend ? [] : starterStores)
+const storeRows = computed(() => [...stores.value, ...demoStores])
 const loading = ref(false)
 const loadError = ref('')
 const statusFilter = ref('全部')
 const regionFilter = ref('全部区域')
 const newOnly = ref(false)
 const currentPage = ref(1)
-const pageSize = 4
+const pageSize = 5
 const dialogVisible = ref(false)
 const inventoryVisible = ref(false)
 const editingId = ref(null)
@@ -39,11 +48,11 @@ const selectedStore = ref(null)
 const saving = ref(false)
 const form = reactive({ name: '', address: '', manager: '', phone: '', status: '营业中', region: '西海岸' })
 
-const summary = computed(() => summarizeStores(stores.value))
+const summary = computed(() => summarizeStores(storeRows.value))
 
 const filteredStores = computed(() => {
   const keyword = props.query.trim().toLowerCase()
-  return stores.value.filter(store => {
+  return storeRows.value.filter(store => {
     const matchesKeyword = !keyword || [store.name, store.address, store.manager, store.phone].some(value => String(value).toLowerCase().includes(keyword))
     const matchesStatus = statusFilter.value === '全部' || store.status === statusFilter.value
     const matchesRegion = regionFilter.value === '全部区域' || store.region === regionFilter.value
@@ -103,6 +112,15 @@ function openEdit(store) {
 async function saveStore() {
   if (!form.name.trim() || !form.address.trim() || !form.manager.trim() || !form.phone.trim()) {
     ElMessage({ message: '请完整填写门店信息', type: 'warning', customClass: 'light-bites-message', duration: 2400 })
+    return
+  }
+
+  // 演示门店仅在本地编辑，避免写库
+  const demo = demoStores.find(item => String(item.id) === String(editingId.value))
+  if (demo) {
+    Object.assign(demo, { ...form })
+    ElMessage({ message: '门店信息已更新', type: 'success', customClass: 'light-bites-message', duration: 2400 })
+    dialogVisible.value = false
     return
   }
 
